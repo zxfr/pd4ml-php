@@ -66,12 +66,12 @@ New in 1.3.0, with the PD4ML builds that have them (guide:
 ```php
 $pd = new PD4ML();
 if ($pd->isEngineAvailable('chrome')) {
-    $pd->useHtmlRenderer('chrome');                      // a browser's layout (PD4ML 4.2.1)
+    $pd->useHtmlRenderer('chrome');                      // a browser's layout (PD4ML 4.3.0)
 }
-$pd->enableJavaScript();                                 // run the document's scripts (PD4ML 4.2.1)
+$pd->enableJavaScript();                                 // run the document's scripts (PD4ML 4.3.0)
 $pd->readHTML('report.html');
 print_r($pd->getJavaScriptMessages());                   // console.log() output and script errors
-$pd->writePDF('report.pdf', Java::PdfSpec()->PDFX_4);    // PDF/X-4 for the printer (PD4ML 4.2.1)
+$pd->writePDF('report.pdf', Java::PdfSpec()->PDFX_4);    // PDF/X-4 for the printer (PD4ML 4.3.0)
 ```
 
 - **JavaScript** ([manual](https://pd4ml.com/docs/integrations/pd4ml-javascript.html)) is off by
@@ -86,7 +86,7 @@ $pd->writePDF('report.pdf', Java::PdfSpec()->PDFX_4);    // PDF/X-4 for the prin
 
 `pd4ml install` does not download the driver jar. Put it (or a Rhino jar of your own) on the classpath
 after the PD4ML build —
-`Bridge::configure(['classpath' => [...Installer::installedClasspath(), '/opt/pd4ml/pd4ml-chrome-4.2.1.jar']])`,
+`Bridge::configure(['classpath' => [...Installer::installedClasspath(), '/opt/pd4ml/pd4ml-chrome-4.3.0.jar']])`,
 or all jars in one directory and `PD4ML_CLASSPATH=/opt/pd4ml/*`. With an older PD4ML build the
 new methods throw an error naming the version needed.
 

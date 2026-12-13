@@ -92,7 +92,7 @@ with `--version`, e.g. `--version=4.1.2`.
 |---|---|
 | *(none)* | the newest release from 4.2.0 on |
 | `--snapshots` | the most recent 4.x build, development snapshots included |
-| `--version=4.1.2` | an exact version (`4.0.23fx2`, `4.2.1-SNAPSHOT`...) |
+| `--version=4.1.2` | an exact version (`4.0.23fx2`, `4.3.0-SNAPSHOT`...) |
 | `--jakarta` | for Jakarta EE / Servlet 6 environments: a `-jakarta` variant chosen by the same rule if there is one; PD4ML 4.2 publishes none - its builds contain the Jakarta tag library - so this installs the same 4.2 build (an older `-jakarta` build with `--version`, e.g. `4.0.20fx3-jakarta`) |
 | `--home=DIR` | install into `DIR` (default: `PD4ML_HOME`, else the cache directory) |
 | `--force` | download again |
@@ -150,7 +150,7 @@ Typical reasons to use them:
 
   Bridge::configure(['classpath' => [
       ...Installer::installedClasspath(),            // the build 'pd4ml install' downloaded
-      '/opt/pd4ml/pd4ml-chrome-4.2.1.jar',
+      '/opt/pd4ml/pd4ml-chrome-4.3.0.jar',
       '/opt/pd4ml/my-resource-provider.jar',
   ]]);
   ```
@@ -235,7 +235,7 @@ if (Runtime::hasLayoutEngines()) {
 }
 ```
 
-A third engine, **chrome** (PD4ML 4.2.1 or newer), takes the layout from a browser installed on
+A third engine, **chrome** (PD4ML 4.3.0 or newer), takes the layout from a browser installed on
 the machine: see [5.23](#523-the-chrome-layout-engine). `$pd->isEngineAvailable('chrome')` tells
 whether it can be used.
 
@@ -859,7 +859,7 @@ The complete guide, with more examples:
 
 ### 5.22 JavaScript in documents
 
-From PD4ML 4.2.1 the v42 engine can run the scripts of a document before it lays the document
+From PD4ML 4.3.0 the v42 engine can run the scripts of a document before it lays the document
 out: scripts that fill a table from data, compute totals or format numbers, in documents made
 for conversion. It is **off by default** — ask for it before `readHTML()`:
 
@@ -890,14 +890,14 @@ no user and no window: no events other than `DOMContentLoaded` and `load`. The v
 runs scripts; with the chrome engine the same switch lets the browser run them.
 
 JavaScript is a feature of the DMS and UA editions; with an STD or PRO license the scripts do
-not run, and a message says so. With a PD4ML build before 4.2.1 `enableJavaScript()` throws a
+not run, and a message says so. With a PD4ML build before 4.3.0 `enableJavaScript()` throws a
 `RuntimeException` naming the version needed. See
 [PD4ML JavaScript support](https://pd4ml.com/docs/integrations/pd4ml-javascript.html).
 
 ### 5.23 The Chrome layout engine
 
 For pages written for browsers — frameworks, chart libraries drawing on a `<canvas>`, CSS only a
-browser implements — the `chrome` engine (PD4ML 4.2.1 or newer) lets a headless Chrome, Chromium
+browser implements — the `chrome` engine (PD4ML 4.3.0 or newer) lets a headless Chrome, Chromium
 or Edge load the page, run its scripts if asked to, and lay it out; PD4ML sets the text with its
 own fonts, paginates, adds headers and footers and writes the output as usual.
 
@@ -929,7 +929,7 @@ classpath as [2.3](#23-other-ways-to-provide-pd4ml) shows. `new PD4ML(null, null
 Without the driver jar or a browser, selecting the engine throws at once — a `JavaException`
 (`java.lang.IllegalStateException`: "LayoutEngine.chrome needs the browser driver add-on
 (pd4ml-chrome) on the class path") — so an application can fall back; with a PD4ML build before
-4.2.1 it is a `RuntimeException` naming the version, and `isEngineAvailable('chrome')` is false.
+4.3.0 it is a `RuntimeException` naming the version, and `isEngineAvailable('chrome')` is false.
 Parameters (`Constants`, set before selecting the engine): `PD4ML_CHROME_EXECUTABLE`,
 `PD4ML_CHROME_OFFLINE`, `PD4ML_CHROME_TIMEOUT`, `PD4ML_CHROME_MAX_MEMORY`,
 `PD4ML_CHROME_DEVICE_SCALE`, `PD4ML_CHROME_CANVAS`; `pd4ml.chrome.sandbox` is a Java system
@@ -939,7 +939,7 @@ The browser is a process started by the bridge's Java process and ends with it. 
 
 ### 5.24 PDF/X for commercial printing
 
-PDF/X-4, PDF/X-3:2003 and PDF/X-1a:2003 (PD4ML 4.2.1 or newer), with the output intent of the
+PDF/X-4, PDF/X-3:2003 and PDF/X-1a:2003 (PD4ML 4.3.0 or newer), with the output intent of the
 printing condition, bleed and printer marks:
 
 ```php
@@ -1010,7 +1010,7 @@ needed. See
 | `NoClassDefFoundError: org/bouncycastle/...` with `setPermissions` | The Bouncy Castle jars are missing: install without `--no-bouncycastle`, or add them to the classpath. |
 | `IllegalStateException: LayoutEngine.chrome needs the browser driver add-on (pd4ml-chrome) on the class path` | Add `pd4ml-chrome-<version>.jar` to the classpath ([2.3](#23-other-ways-to-provide-pd4ml)); "found no Chrome, Chromium or Edge": install a browser or set `PD4ML_CHROME_EXECUTABLE`. |
 | Scripts do not run | JavaScript is off by default: `enableJavaScript()` before `readHTML()`; then `getJavaScriptMessages()` tells why — no Rhino jar on the classpath (`vendor/bin/pd4ml install --rhino`), an older Rhino found first, an STD or PRO license ([5.22](#522-javascript-in-documents)). |
-| `RuntimeException: ... needs PD4ML 4.2.1 or newer` | The PD4ML build predates the feature: `vendor/bin/pd4ml install`, or point the classpath at a newer build. |
+| `RuntimeException: ... needs PD4ML 4.3.0 or newer` | The PD4ML build predates the feature: `vendor/bin/pd4ml install`, or point the classpath at a newer build. |
 | Notice "has no v42 layout engine" | The PD4ML build predates 4.2: the conversion uses its own engine. Use a 4.2 build for v42. |
 | `JavaException: ... NoSuchMethodException` | No Java method of that name takes those argument types — check [api.md](api.md); pass floats as `10.0`, binary data as `Bytes`. |
 
@@ -1047,9 +1047,9 @@ needed. See
 | `renderAsImages($format)` / `renderPng()` | pages as encoded images (strings) |
 | `monitorProgressWith($listener)` | a PHP callable or a Java `ProgressListener` |
 | `useHtmlRenderer($engine, ?int $htmlWidth, ?array $params)` | the layout engine by name: `'v42'`, `'v40'`, `'chrome'` |
-| `isEngineAvailable($engine): bool` | whether an engine can be used (`'chrome'`: driver jar and browser found; 4.2.1) |
-| `PD4ML::shutdownBrowserEngine()` | static: ends the browsers the chrome engine keeps running (4.2.1) |
-| `enableJavaScript(bool $enable = true)`, `getJavaScriptMessages(): string[]` | the scripts of the document (4.2.1; DMS and UA editions); messages as a PHP array |
+| `isEngineAvailable($engine): bool` | whether an engine can be used (`'chrome'`: driver jar and browser found; 4.3.0) |
+| `PD4ML::shutdownBrowserEngine()` | static: ends the browsers the chrome engine keeps running (4.3.0) |
+| `enableJavaScript(bool $enable = true)`, `getJavaScriptMessages(): string[]` | the scripts of the document (4.3.0; DMS and UA editions); messages as a PHP array |
 
 All other methods are those of the Java class `com.pd4ml.PD4ML` ([api.md](api.md#pd4ml),
 [Java API](https://pd4ml.com/docs/#6.-the-java-api)); static ones are called on the class

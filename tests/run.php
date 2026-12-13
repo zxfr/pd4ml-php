@@ -9,7 +9,7 @@
  * the DOM API tests; with PDFBox 3 on the classpath they check the PDF text as well. The JavaScript
  * test needs Mozilla Rhino 1.7.14+ on the classpath (before any jar with an older Rhino inside), the
  * chrome engine converts only with the pd4ml-chrome driver jar and a browser; without them the tests
- * check what the build reports. With a PD4ML build before 4.2.1 they check the errors naming the version.
+ * check what the build reports. With a PD4ML build before 4.3.0 they check the errors naming the version.
  */
 
 declare(strict_types=1);
@@ -487,9 +487,9 @@ test('DOM: before readHTML and with the v40 engine', function () {
     }
 });
 
-// ------------------------------------------- JavaScript, the chrome layout engine, PDF/X (4.2.1)
+// ------------------------------------------- JavaScript, the chrome layout engine, PDF/X (4.3.0)
 
-/** Whether the build has the 4.2.1 API (JavaScript, the chrome layout engine). */
+/** Whether the build has the 4.3.0 API (JavaScript, the chrome layout engine). */
 function has421(): bool
 {
     try {
@@ -516,7 +516,7 @@ test('JavaScript: off by default, enableJavaScript, messages', function () {
                 (new PD4ML())->$method();
                 check(false, "$method: no exception");
             } catch (RuntimeException $e) {
-                check(str_contains($e->getMessage(), "$method needs PD4ML 4.2.1 or newer (this is " . Runtime::version()),
+                check(str_contains($e->getMessage(), "$method needs PD4ML 4.3.0 or newer (this is " . Runtime::version()),
                     $e->getMessage());
             }
         }
@@ -568,7 +568,7 @@ test('chrome layout engine: by name, isEngineAvailable, shutdownBrowserEngine', 
                 $select();
                 check(false, 'chrome selected');
             } catch (RuntimeException $e) {
-                check(str_contains($e->getMessage(), 'the chrome layout engine needs PD4ML 4.2.1 or newer'), $e->getMessage());
+                check(str_contains($e->getMessage(), 'the chrome layout engine needs PD4ML 4.3.0 or newer'), $e->getMessage());
             }
         }
         check($pd->engine === 'v42');
@@ -624,7 +624,7 @@ test('PDF/X by PdfSpec, keyword and format name; bleed and marks', function () {
                 Runtime::pdfSpec($spec);
                 check(false, "$spec accepted");
             } catch (InvalidArgumentException $e) {
-                check(str_contains($e->getMessage(), 'needs PD4ML 4.2.1 or newer (this is ' . Runtime::version()),
+                check(str_contains($e->getMessage(), 'needs PD4ML 4.3.0 or newer (this is ' . Runtime::version()),
                     $e->getMessage());
             }
         }
