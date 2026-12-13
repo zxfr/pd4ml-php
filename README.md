@@ -50,11 +50,9 @@ needs (from Maven Central), verifies them and stores them in the user's cache di
 documents; later installs keep it, `--no-rhino` leaves it out again); `vendor/bin/pd4ml list` shows
 the versions.
 
-By default it installs the newest PD4ML release from 4.2.0 on or, while there is none, the newest
-4.2.x snapshot (`4.2.0-SNAPSHOT` today): this module's PD4ML 4.2 API (`readEML`/`readMHT`,
-`addAllowedResourceLocation`, XMP `addMetadata`, the DOM API) needs PD4ML 4.2, which is not
-released yet. Installs move to 4.2.0 by themselves once it is out. To stay on the current
-release, pin it: `vendor/bin/pd4ml install --version=4.1.2` (the 4.2 API is then unavailable).
+By default it installs the newest PD4ML release from 4.2.0 on: this module's PD4ML 4.2 API (`readEML`/`readMHT`,
+`addAllowedResourceLocation`, XMP `addMetadata`, the DOM API) needs PD4ML 4.2. To stay on an
+earlier release, pin it: `vendor/bin/pd4ml install --version=4.1.2` (the 4.2 API is then unavailable).
 
 Alternatively point the module at a build with `PD4ML_CLASSPATH`, `PD4ML_CLASSPATH_FILE` or
 `Bridge::configure(['classpath' => ...])`.

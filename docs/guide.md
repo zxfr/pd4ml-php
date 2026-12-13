@@ -82,19 +82,17 @@ stores them in a per-user cache directory (`%LOCALAPPDATA%\pd4ml-php` on Windows
 again to update. `vendor/bin/pd4ml install --rhino` also downloads Mozilla Rhino, which
 [JavaScript in documents](#522-javascript-in-documents) runs on.
 
-**Which build**: the newest PD4ML release from 4.2.0 on or, while there is none, the newest
-4.2.x development snapshot (`4.2.0-SNAPSHOT` until 4.2.0 is released). Module 1.1 wraps the
+**Which build**: the newest PD4ML release from 4.2.0 on. Module 1.1 wraps the
 PD4ML 4.2 API — `readEML()`/`readMHT()`, `addAllowedResourceLocation()`, XMP `addMetadata()`,
-the DOM API — which builds before 4.2 do not have, so the default is a snapshot until PD4ML
-4.2.0 is out; from then on the same command installs the release, and later snapshots (4.3...)
-are never picked by accident. Earlier builds still work with the rest of the module: pin one
+the DOM API — which builds before 4.2 do not have. Development snapshots are never
+picked by accident. Earlier builds still work with the rest of the module: pin one
 with `--version`, e.g. `--version=4.1.2`.
 
 | Option | |
 |---|---|
-| *(none)* | the newest release from 4.2.0 on, else the newest 4.2.x snapshot |
+| *(none)* | the newest release from 4.2.0 on |
 | `--snapshots` | the most recent 4.x build, development snapshots included |
-| `--version=4.1.2` | an exact version (`4.0.23fx2`, `4.2.0-SNAPSHOT`...) |
+| `--version=4.1.2` | an exact version (`4.0.23fx2`, `4.2.1-SNAPSHOT`...) |
 | `--jakarta` | for Jakarta EE / Servlet 6 environments: a `-jakarta` variant chosen by the same rule if there is one; PD4ML 4.2 publishes none - its builds contain the Jakarta tag library - so this installs the same 4.2 build (an older `-jakarta` build with `--version`, e.g. `4.0.20fx3-jakarta`) |
 | `--home=DIR` | install into `DIR` (default: `PD4ML_HOME`, else the cache directory) |
 | `--force` | download again |
