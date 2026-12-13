@@ -46,7 +46,9 @@ its `src/autoload.php` and run its tool as `php bin/pd4ml`.
 `pd4ml install` downloads PD4ML from <https://pd4ml.com/maven2> with the Bouncy Castle jars it
 needs (from Maven Central), verifies them and stores them in the user's cache directory
 (`PD4ML_HOME` to choose another); the module uses that build by itself. Options: `--snapshots`,
-`--version=X`, `--jakarta`, `--home=DIR`, `--force`; `vendor/bin/pd4ml list` shows the versions.
+`--version=X`, `--jakarta`, `--home=DIR`, `--force`, `--rhino` (also Mozilla Rhino, for JavaScript in
+documents; later installs keep it, `--no-rhino` leaves it out again); `vendor/bin/pd4ml list` shows
+the versions.
 
 By default it installs the newest PD4ML release from 4.2.0 on or, while there is none, the newest
 4.2.x snapshot (`4.2.0-SNAPSHOT` today): this module's PD4ML 4.2 API (`readEML`/`readMHT`,
@@ -75,16 +77,18 @@ $pd->writePDF('report.pdf', Java::PdfSpec()->PDFX_4);    // PDF/X-4 for the prin
 ```
 
 - **JavaScript** ([manual](https://pd4ml.com/docs/integrations/pd4ml-javascript.html)) is off by
-  default and runs on Mozilla Rhino: `rhino-1.7.15.jar` (`org.mozilla:rhino`, 1.7.14 or later) from
-  [Maven Central](https://repo1.maven.org/maven2/org/mozilla/rhino/1.7.15/). DMS and UA editions.
+  default and runs on Mozilla Rhino: `vendor/bin/pd4ml install --rhino` downloads it (`rhino-1.7.15.jar`,
+  `org.mozilla:rhino`, from [Maven Central](https://repo1.maven.org/maven2/org/mozilla/rhino/1.7.15/);
+  1.7.14 or later is needed). DMS and UA editions.
 - **The Chrome layout engine** ([manual](https://pd4ml.com/docs/integrations/pd4ml-chrome-layout-engine.html))
   needs Chrome, Chromium or Edge on the machine and the driver jar `pd4ml-chrome-<version>.jar`
   from the PD4ML download (`pd4ml-bin-<version>.zip`).
 - **PDF/X-4, PDF/X-3, PDF/X-1a** ([manual](https://pd4ml.com/docs/features/pdfx-output-for-commercial-printing.html)):
   `PdfSpec` `PDFX_4`/`PDFX_3`/`PDFX_1A`, keywords (`'pdf/x-4'`) or format names (`'PDFX'`); UA edition.
 
-`pd4ml install` downloads neither jar. Put them on the classpath after the PD4ML build —
-`Bridge::configure(['classpath' => [...Installer::installedClasspath(), '/opt/pd4ml/rhino-1.7.15.jar']])`,
+`pd4ml install` does not download the driver jar. Put it (or a Rhino jar of your own) on the classpath
+after the PD4ML build —
+`Bridge::configure(['classpath' => [...Installer::installedClasspath(), '/opt/pd4ml/pd4ml-chrome-4.2.1.jar']])`,
 or all jars in one directory and `PD4ML_CLASSPATH=/opt/pd4ml/*`. With an older PD4ML build the
 new methods throw an error naming the version needed.
 

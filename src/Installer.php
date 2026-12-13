@@ -10,11 +10,13 @@ namespace Pd4ml;
  *     php bin/pd4ml install                  # the newest release >= 4.2.0, else the newest 4.2.x snapshot
  *     php bin/pd4ml install --snapshots      # the most recent 4.* build, snapshots included
  *     php bin/pd4ml install --version=4.0.23fx2
+ *     php bin/pd4ml install --rhino          # also Mozilla Rhino, for JavaScript in documents
  *     php bin/pd4ml list                     # the available versions
  *
  * or `Installer::install()` / `Pd4ml::install()` from PHP. The jar is stored in the user's cache
  * directory (`PD4ML_HOME` to choose another one) with the Bouncy Castle jars PD4ML needs for
- * encryption and signing, every file verified against its published SHA-1 checksum. When no
+ * encryption and signing (and Mozilla Rhino, when asked for), every file verified against its
+ * published SHA-1 checksum. When no
  * classpath is configured the bridge uses the installed build.
  */
 final class Installer
@@ -24,6 +26,8 @@ final class Installer
     private const GROUP_PATH = 'com/pd4ml/pd4ml';
     /** The Bouncy Castle version PD4ML is built against (https://pd4ml.com/docs/#2.-obtaining-pd4ml). */
     public const BOUNCYCASTLE_VERSION = '1.84';
+    /** The Mozilla Rhino version `install --rhino` downloads: PD4ML's JavaScript needs 1.7.14 or later. */
+    public const RHINO_VERSION = '1.7.15';
     /**
      * The oldest PD4ML the default install accepts: this module's API (readEML/readMHT,
      * addAllowedResourceLocation, XMP addMetadata, the DOM API) needs PD4ML 4.2. Raise it here.
@@ -144,7 +148,11 @@ final class Installer
      *        the newest snapshot of that line, see {@see defaultVersion()}; with `snapshots`, the
      *        most recent 4.* build) or an exact version such as `'4.1.2'` or `'4.0.23fx2'`
      * @param array $options `snapshots` (bool), `jakarta` (bool), `repository`, `home`, `force`
-     *        (bool), `quiet` (bool), `bouncycastle` (bool, default true)
+     *        (bool), `quiet` (bool), `bouncycastle` (bool, default true), `rhino` (true: also
+     *        download Mozilla Rhino {@see RHINO_VERSION}, for JavaScript in documents, first among
+     *        the libraries of the classpath; false: leave it out; not given: keep it if the
+     *        installation in that home has it), `central` (the Maven repository of the Bouncy
+     *        Castle and Rhino jars, default {@see CENTRAL})
      * @return string the PD4ML jar's path
      * @throws InstallException version not found, download failed or checksum mismatch
      */
@@ -164,16 +172,24 @@ final class Installer
         $name = self::jarName($version, $repository);
         $path = $home . DIRECTORY_SEPARATOR . $name;
         self::download("$repository/" . self::GROUP_PATH . "/$version/$name", $path, $force, $quiet);
+        $central = rtrim((string) ($options['central'] ?? self::CENTRAL), '/');
+        $manifest = self::manifest($home);
         $libs = [];
+        // Rhino first: ahead of any library that has an older Rhino packed inside
+        if ($options['rhino'] ?? (bool) preg_grep('~^lib/rhino-.*\.jar$~', (array) ($manifest['libs'] ?? []))) {
+            $lib = 'rhino-' . self::RHINO_VERSION . '.jar';
+            self::download("$central/org/mozilla/rhino/" . self::RHINO_VERSION . "/$lib",
+                $home . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . $lib, $force, $quiet);
+            $libs[] = 'lib/' . $lib;
+        }
         if ($options['bouncycastle'] ?? true) {
             foreach (self::BOUNCYCASTLE as $artifact) {
                 $lib = "$artifact-" . self::BOUNCYCASTLE_VERSION . '.jar';
-                self::download(self::CENTRAL . "/org/bouncycastle/$artifact/" . self::BOUNCYCASTLE_VERSION . "/$lib",
+                self::download("$central/org/bouncycastle/$artifact/" . self::BOUNCYCASTLE_VERSION . "/$lib",
                     $home . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . $lib, $force, $quiet);
                 $libs[] = 'lib/' . $lib;
             }
         }
-        $manifest = self::manifest($home);
         $manifest = array_merge($manifest, ['version' => $version, 'jar' => $name, 'libs' => $libs,
             'repository' => $repository, 'installed' => date('c')]);
         file_put_contents($home . DIRECTORY_SEPARATOR . self::MANIFEST,

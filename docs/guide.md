@@ -79,7 +79,8 @@ This downloads PD4ML 4.2 from the PD4ML Maven repository
 and signing (from Maven Central), checks every file against its published SHA-1 checksum and
 stores them in a per-user cache directory (`%LOCALAPPDATA%\pd4ml-php` on Windows,
 `~/.cache/pd4ml-php` elsewhere). The module then uses that build by itself; run the command
-again to update.
+again to update. `vendor/bin/pd4ml install --rhino` also downloads Mozilla Rhino, which
+[JavaScript in documents](#522-javascript-in-documents) runs on.
 
 **Which build**: the newest PD4ML release from 4.2.0 on or, while there is none, the newest
 4.2.x development snapshot (`4.2.0-SNAPSHOT` until 4.2.0 is released). Module 1.1 wraps the
@@ -98,6 +99,8 @@ with `--version`, e.g. `--version=4.1.2`.
 | `--home=DIR` | install into `DIR` (default: `PD4ML_HOME`, else the cache directory) |
 | `--force` | download again |
 | `--no-bouncycastle` | skip the Bouncy Castle jars (encryption and signing will not work) |
+| `--rhino` | also download Mozilla Rhino (`rhino-1.7.15.jar`, from Maven Central) for JavaScript, first among the libraries of the classpath; later installs keep it |
+| `--no-rhino` | leave Rhino out again (wins over `--rhino`) |
 | `vendor/bin/pd4ml list` | list the available versions |
 
 The same from PHP, for a script's initialisation:
@@ -107,6 +110,7 @@ The same from PHP, for a script's initialisation:
 use Pd4ml\Installer;
 
 Installer::install();                       // downloads only when that build is not there yet
+                                            // Installer::install('latest', ['rhino' => true]): with Rhino
                                             // Installer::install('4.1.2') pins a version
 echo Installer::installedVersion(), PHP_EOL;
 ```
@@ -137,9 +141,9 @@ Typical reasons to use them:
   `PD4ML_CLASSPATH_FILE`.
 - **Additional jars** — Mozilla Rhino for [JavaScript](#522-javascript-in-documents), the browser
   driver for the [Chrome layout engine](#523-the-chrome-layout-engine), your own
-  `ResourceProvider` or `CustomTag` classes: the classpath is the only place they are taken from,
-  and `pd4ml install` does not download them. Name them after the PD4ML build, in any of the
-  three ways above:
+  `ResourceProvider` or `CustomTag` classes. Rhino comes with `vendor/bin/pd4ml install --rhino`;
+  the others `pd4ml install` does not download (the browser driver is in the PD4ML download,
+  not in a Maven repository). Name them after the PD4ML build, in any of the three ways above:
 
   <!-- no-test -->
   ```php
@@ -148,8 +152,8 @@ Typical reasons to use them:
 
   Bridge::configure(['classpath' => [
       ...Installer::installedClasspath(),            // the build 'pd4ml install' downloaded
-      '/opt/pd4ml/rhino-1.7.15.jar',
       '/opt/pd4ml/pd4ml-chrome-4.2.1.jar',
+      '/opt/pd4ml/my-resource-provider.jar',
   ]]);
   ```
 
@@ -878,11 +882,12 @@ foreach ($pd->getJavaScriptMessages() as $message) {
 ```
 
 The scripts run inside the Java process on [Mozilla Rhino](https://github.com/mozilla/rhino),
-which is not part of PD4ML and not downloaded by `pd4ml install`: get `rhino-1.7.15.jar`
+which is not part of PD4ML: `vendor/bin/pd4ml install --rhino` downloads it with the PD4ML
+build (later installs keep it). With a classpath of your own, get `rhino-1.7.15.jar`
 (`org.mozilla:rhino`, version 1.7.14 or later) from
-[Maven Central](https://repo1.maven.org/maven2/org/mozilla/rhino/1.7.15/) and add it to the
-classpath as [2.3](#23-other-ways-to-provide-pd4ml) shows — before any jar that has an older
-Rhino packed inside. Without it no script runs and `getJavaScriptMessages()` says so. There is
+[Maven Central](https://repo1.maven.org/maven2/org/mozilla/rhino/1.7.15/) and add it as
+[2.3](#23-other-ways-to-provide-pd4ml) shows — before any jar that has an older Rhino packed
+inside. Without it no script runs and `getJavaScriptMessages()` says so. There is
 no user and no window: no events other than `DOMContentLoaded` and `load`. The v40 engine never
 runs scripts; with the chrome engine the same switch lets the browser run them.
 
@@ -1006,7 +1011,7 @@ needed. See
 | Squares instead of characters | The fonts lack those glyphs: provide fonts with `useTTF` ([fonts](https://pd4ml.com/docs/#9.-fonts-bookmarks-and-hyperlinks)). |
 | `NoClassDefFoundError: org/bouncycastle/...` with `setPermissions` | The Bouncy Castle jars are missing: install without `--no-bouncycastle`, or add them to the classpath. |
 | `IllegalStateException: LayoutEngine.chrome needs the browser driver add-on (pd4ml-chrome) on the class path` | Add `pd4ml-chrome-<version>.jar` to the classpath ([2.3](#23-other-ways-to-provide-pd4ml)); "found no Chrome, Chromium or Edge": install a browser or set `PD4ML_CHROME_EXECUTABLE`. |
-| Scripts do not run | JavaScript is off by default: `enableJavaScript()` before `readHTML()`; then `getJavaScriptMessages()` tells why — no Rhino jar on the classpath, an older Rhino found first, an STD or PRO license ([5.22](#522-javascript-in-documents)). |
+| Scripts do not run | JavaScript is off by default: `enableJavaScript()` before `readHTML()`; then `getJavaScriptMessages()` tells why — no Rhino jar on the classpath (`vendor/bin/pd4ml install --rhino`), an older Rhino found first, an STD or PRO license ([5.22](#522-javascript-in-documents)). |
 | `RuntimeException: ... needs PD4ML 4.2.1 or newer` | The PD4ML build predates the feature: `vendor/bin/pd4ml install`, or point the classpath at a newer build. |
 | Notice "has no v42 layout engine" | The PD4ML build predates 4.2: the conversion uses its own engine. Use a 4.2 build for v42. |
 | `JavaException: ... NoSuchMethodException` | No Java method of that name takes those argument types — check [api.md](api.md); pass floats as `10.0`, binary data as `Bytes`. |

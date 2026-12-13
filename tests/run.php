@@ -758,8 +758,86 @@ test('install from a repository (offline)', function () {
     check(Installer::installedVersion($options['home']) === '4.2.0-SNAPSHOT');
 });
 
-if (getenv('PD4ML_NETWORK_TESTS') === '1') {
-    test('install and convert (network)', function () {
+test('install with Rhino (offline): first among the libraries, kept by later installs, dropped by rhino=false', function () {
+    check(Installer::RHINO_VERSION === '1.7.15');
+    // local repositories: PD4ML's, and Maven Central with the Rhino jar
+    $repo = tmpdir();
+    $central = tmpdir();
+    $publish = function (string $path, string $data) {
+        @mkdir(dirname($path), 0777, true);
+        file_put_contents($path, $data);
+        file_put_contents("$path.sha1", sha1($data));
+    };
+    $group = "$repo/com/pd4ml/pd4ml";
+    mkdir($group, 0777, true);
+    file_put_contents("$group/maven-metadata.xml", '<?xml version="1.0" encoding="UTF-8"?><metadata><versioning>'
+        . '<versions><version>4.2.0</version><version>4.2.1</version></versions></versioning></metadata>');
+    $publish("$group/4.2.0/pd4ml-4.2.0.jar", 'pd4ml 4.2.0');
+    $publish("$group/4.2.1/pd4ml-4.2.1.jar", 'pd4ml 4.2.1');
+    $rhino = 'rhino-' . Installer::RHINO_VERSION . '.jar';
+    $publish("$central/org/mozilla/rhino/" . Installer::RHINO_VERSION . "/$rhino", 'rhino jar');
+    $bc = [];
+    foreach (['bcprov-jdk18on', 'bcpkix-jdk18on', 'bcutil-jdk18on'] as $artifact) {
+        $bc[] = $name = "$artifact-" . Installer::BOUNCYCASTLE_VERSION . '.jar';
+        $publish("$central/org/bouncycastle/$artifact/" . Installer::BOUNCYCASTLE_VERSION . "/$name", $artifact);
+    }
+    $home = tmpdir();
+    $options = ['repository' => $repo, 'central' => $central, 'home' => $home, 'quiet' => true];
+    $libs = fn () => array_map('basename', array_slice(Installer::installedClasspath($home), 1));
+    $manifest = fn () => json_decode((string) file_get_contents("$home/installed.json"), true)['libs'];
+
+    Installer::install('4.2.0', $options);
+    check($libs() === $bc, 'no Rhino unless asked for');
+
+    Installer::install('4.2.0', ['rhino' => true] + $options);
+    check($libs() === [$rhino, ...$bc], 'Rhino first: ' . implode(' ', $libs()));
+    check($manifest()[0] === "lib/$rhino" && file_get_contents("$home/lib/$rhino") === 'rhino jar');
+
+    Installer::install('latest', $options);                     // an update without the option keeps it
+    check(basename((string) Installer::installedJar($home)) === 'pd4ml-4.2.1.jar' && $libs() === [$rhino, ...$bc]);
+    unlink("$home/lib/$rhino");
+    Installer::install('latest', $options);
+    check(is_file("$home/lib/$rhino") && $libs()[0] === $rhino, 'a missing file is downloaded again');
+
+    Installer::install('latest', ['rhino' => false] + $options);
+    check($libs() === $bc && $manifest() === array_map(fn ($n) => "lib/$n", $bc), 'rhino=false leaves it out');
+    check(is_file("$home/lib/$rhino"), 'the file is not deleted');
+    Installer::install('latest', $options);
+    check($libs() === $bc, 'and it stays out');
+
+    // a checksum that does not match is refused
+    file_put_contents("$central/org/mozilla/rhino/" . Installer::RHINO_VERSION . "/$rhino.sha1", sha1('another'));
+    try {
+        Installer::install('latest', ['rhino' => true, 'force' => true] + $options);
+        check(false, 'a wrong checksum accepted');
+    } catch (InstallException $e) {
+        check(str_contains($e->getMessage(), 'checksum mismatch'), $e->getMessage());
+    }
+
+    // the command line: --rhino, a plain install, --no-rhino (which wins over --rhino). It takes
+    // Maven Central as it is, so the jar is put there beforehand: a file that is there is not downloaded
+    $home = tmpdir();
+    $libs = fn () => array_map('basename', array_slice(Installer::installedClasspath($home), 1));
+    mkdir("$home/lib");
+    copy("$central/org/mozilla/rhino/" . Installer::RHINO_VERSION . "/$rhino", "$home/lib/$rhino");
+    $cli = function (string ...$args) use ($repo, $home): void {
+        $p = proc_open([PHP_BINARY, dirname(__DIR__) . '/bin/pd4ml', 'install', "--repository=$repo", "--home=$home",
+            '--no-bouncycastle', ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        $code = proc_close($p);
+        check($code === 0, "pd4ml install: exit $code: $out");
+    };
+    $cli('--version=4.2.0', '--rhino');
+    check($libs() === [$rhino]);
+    $cli();
+    check(basename((string) Installer::installedJar($home)) === 'pd4ml-4.2.1.jar' && $libs() === [$rhino], 'kept');
+    $cli('--rhino', '--no-rhino');
+    check($libs() === [], '--no-rhino wins');
+    $cli();
+    check($libs() === []);
+});
+
+if (getenv('PD4ML_NETWORK_TESTS') === '1') {    test('install and convert (network)', function () {
         $home = tmpdir();
         $script = 'require ' . var_export(dirname(__DIR__) . '/src/autoload.php', true) . ';'
             . '$jar = Pd4ml\Installer::install("latest", ["quiet" => true]);'
