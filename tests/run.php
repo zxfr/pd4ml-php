@@ -6,7 +6,10 @@
  * They need a PD4ML build: PD4ML_CLASSPATH / PD4ML_CLASSPATH_FILE, ./pd4ml.classpath, or one
  * installed with `php bin/pd4ml install`. PD4ML_NETWORK_TESTS=1 adds a test that downloads the
  * default build (PD4ML 4.2) into a temporary directory. PD4ML_TEST_LICENSE (a license file path) licenses
- * the DOM API tests; with PDFBox 3 on the classpath they check the PDF text as well.
+ * the DOM API tests; with PDFBox 3 on the classpath they check the PDF text as well. The JavaScript
+ * test needs Mozilla Rhino 1.7.14+ on the classpath (before any jar with an older Rhino inside), the
+ * chrome engine converts only with the pd4ml-chrome driver jar and a browser; without them the tests
+ * check what the build reports. With a PD4ML build before 4.2.1 they check the errors naming the version.
  */
 
 declare(strict_types=1);
@@ -481,6 +484,201 @@ test('DOM: before readHTML and with the v40 engine', function () {
                 check($e->isInstanceOf('java.lang.IllegalStateException'), $e->javaClass);
             }
         }
+    }
+});
+
+// ------------------------------------------- JavaScript, the chrome layout engine, PDF/X (4.2.1, 4.3)
+
+/** Whether the build has the 4.2.1 API (JavaScript, the chrome layout engine). */
+function has421(): bool
+{
+    try {
+        return Java::Constants()->PD4ML_JAVASCRIPT === 'pd4ml.javascript';
+    } catch (JavaException) {
+        return false;
+    }
+}
+
+/** Whether the build writes PDF/X. */
+function hasPdfx(): bool
+{
+    return str_contains((string) Java::PdfSpec()->listKeywords(), "'PDF/X-4'");
+}
+
+const SCRIPTED = '<p id="t">before</p><script>document.getElementById("t").textContent = "after " + (6 * 7);'
+    . ' console.log("rows", 3);</script>';
+
+test('JavaScript: off by default, enableJavaScript, messages', function () {
+    requires42();
+    if (!has421()) {
+        foreach (['enableJavaScript', 'getJavaScriptMessages'] as $method) {
+            try {
+                (new PD4ML())->$method();
+                check(false, "$method: no exception");
+            } catch (RuntimeException $e) {
+                check(str_contains($e->getMessage(), "$method needs PD4ML 4.2.1 or newer (this is " . Runtime::version()),
+                    $e->getMessage());
+            }
+        }
+        return;
+    }
+    $pd = licensed();
+    $pd->readHtmlString(SCRIPTED);
+    check($pd->getJavaScriptMessages() === [], 'no script runs unless asked for');
+    check(str_contains($pd->writeMarkdown(), 'before'));
+
+    $pd = licensed();
+    $pd->enableJavaScript();
+    $pd->readHtmlString(SCRIPTED);
+    $messages = $pd->getJavaScriptMessages();
+    check(is_array($messages) && array_is_list($messages) && $messages !== [], 'messages: a PHP list of strings');
+    if (str_contains($messages[0], 'did not run')) {
+        throw new SkipTest($messages[0]);       // no Rhino, an old one first on the classpath, an STD/PRO license
+    }
+    check($messages === ['log: rows 3'], implode(' | ', $messages));
+    check(str_contains($pd->writeMarkdown(), 'after 42'), 'the output is made of the document the script left');
+    check(str_starts_with($pd->writePDF(), '%PDF-'));
+
+    $pd = licensed();
+    $pd->setParam(Java::Constants()->PD4ML_JAVASCRIPT, 'true');     // the same as a parameter
+    $pd->readHtmlString(SCRIPTED);
+    check($pd->getJavaScriptMessages() === ['log: rows 3']);
+    $pd = licensed();
+    $pd->setParam(Java::Constants()->PD4ML_JAVASCRIPT, 'true');
+    $pd->enableJavaScript(false);
+    $pd->readHtmlString(SCRIPTED);
+    check($pd->getJavaScriptMessages() === [], 'enableJavaScript(false) goes first');
+
+    $pd = new PD4ML(null, null, 'v40');
+    $pd->enableJavaScript();
+    $pd->readHtmlString(SCRIPTED);
+    check($pd->getJavaScriptMessages() === [], 'the v40 engine never runs scripts');
+});
+
+test('chrome layout engine: by name, isEngineAvailable, shutdownBrowserEngine', function () {
+    requires42();
+    $pd = new PD4ML();
+    check($pd->isEngineAvailable('v42') && $pd->isEngineAvailable('v40')
+        && $pd->isEngineAvailable(Java::LayoutEngine()->v42));
+    PD4ML::shutdownBrowserEngine();                 // no browser runs: nothing to end, no error
+    if (!has421()) {
+        check($pd->isEngineAvailable('chrome') === false);
+        foreach ([fn () => $pd->useHtmlRenderer('chrome'), fn () => new PD4ML(null, null, 'chrome')] as $select) {
+            try {
+                $select();
+                check(false, 'chrome selected');
+            } catch (RuntimeException $e) {
+                check(str_contains($e->getMessage(), 'the chrome layout engine needs PD4ML 4.2.1 or newer'), $e->getMessage());
+            }
+        }
+        check($pd->engine === 'v42');
+        return;
+    }
+    $c = Java::Constants();
+    check(Java::LayoutEngine()->chrome->enumName() === 'chrome');
+    check($c->PD4ML_CHROME_EXECUTABLE === 'pd4ml.chrome.executable' && $c->PD4ML_CHROME_OFFLINE === 'pd4ml.chrome.offline'
+        && $c->PD4ML_CHROME_MAX_MEMORY === 'pd4ml.chrome.maxMemory' && $c->PD4ML_CHROME_TIMEOUT === 'pd4ml.chrome.timeout'
+        && $c->PD4ML_CHROME_DEVICE_SCALE === 'pd4ml.chrome.deviceScale' && $c->PD4ML_CHROME_CANVAS === 'pd4ml.chrome.canvas'
+        && $c->PD4ML_CHROME_SANDBOX === 'pd4ml.chrome.sandbox');
+    check($pd->isEngineAvailable('chrome') === $pd->isEngineAvailable(Java::LayoutEngine()->chrome));
+    try {
+        $pd->isEngineAvailable('no-such-engine');
+        check(false, 'an unknown engine name accepted');
+    } catch (JavaException $e) {
+        check($e->isInstanceOf('java.lang.IllegalArgumentException'), $e->javaClass);
+    }
+    if ($pd->isEngineAvailable('chrome')) {
+        // the driver jar is on the classpath and it found a browser: a conversion
+        $pd->setParam($c->PD4ML_CHROME_TIMEOUT, '120');
+        $pd->useHtmlRenderer('chrome', 1000);
+        check($pd->engine === 'chrome');
+        $pd->enableJavaScript();
+        $pd->readHtmlString(SCRIPTED);
+        $pdf = $pd->writePDF();
+        check(str_starts_with($pdf, '%PDF-'));
+        $text = pdfText($pdf);
+        check($text === null || str_contains($text, 'after 42'), "the browser ran the script:\n$text");
+        PD4ML::shutdownBrowserEngine();
+        return;
+    }
+    // no driver jar or no browser: selecting the engine fails at once, and the converter stays usable
+    foreach ([fn () => $pd->useHtmlRenderer('chrome'), fn () => new PD4ML(null, null, 'chrome')] as $select) {
+        try {
+            $select();
+            check(false, 'chrome selected without the driver or a browser');
+        } catch (JavaException $e) {
+            check($e->isInstanceOf('java.lang.IllegalStateException'), $e->javaClass);
+            check(str_contains($e->getJavaMessage(), 'LayoutEngine.chrome'), $e->getJavaMessage());
+        }
+    }
+    check($pd->engine === 'v42');
+    $pd->readHtmlString(HTML);
+    check(str_starts_with($pd->writePDF(), '%PDF-'));
+});
+
+test('PDF/X by PdfSpec, keyword and format name; bleed and marks', function () {
+    requires42();
+    if (!hasPdfx()) {
+        foreach (['pdf/x-4', 'PDFX', 'pdfx1a'] as $spec) {
+            try {
+                Runtime::pdfSpec($spec);
+                check(false, "$spec accepted");
+            } catch (InvalidArgumentException $e) {
+                check(str_contains($e->getMessage(), 'needs PD4ML 4.3.0 or newer (this is ' . Runtime::version()),
+                    $e->getMessage());
+            }
+        }
+        return;
+    }
+    $spec = Java::PdfSpec();
+    $c = Java::Constants();
+    check((string) $spec->PDFX_4 === 'PDF/X-4' && (string) $spec->PDFX_3 === 'PDF/X-3:2003'
+        && (string) $spec->PDFX_1A === 'PDF/X-1a:2003');
+    check($spec->PDFX_4->isPdfx() && $spec->PDFX_4->isPdfx4() && !$spec->PDFX_4->isPdfx3() && !$spec->PDFX_4->isPdfxFlat()
+        && !$spec->PDFX_4->isFlat() && !$spec->PDFX_4->allowsAnnotations());
+    check($spec->PDFX_3->isPdfx3() && $spec->PDFX_3->isPdfxFlat() && $spec->PDFX_3->isFlat());
+    check($spec->PDFX_1A->isPdfx1a() && $spec->PDFX_1A->isPdfxFlat() && !$spec->PDFX_1A->isPdfx4());
+    check(!$spec->PDFA_2B->isPdfx() && $spec->PDFA_2B->allowsAnnotations() && $spec->PDFA_1B->isFlat());
+    check($c->PDFX === 'pdfx' && $c->PDFX3 === 'pdfx3' && $c->PDFX1A === 'pdfx1a');
+    check($c->PD4ML_PDFX_OUTPUT_PROFILE === 'pd4ml.pdfx.output.profile'
+        && $c->PD4ML_PDFX_OUTPUT_CONDITION === 'pd4ml.pdfx.output.condition'
+        && $c->PD4ML_PDFX_CMYK_PROFILE === 'pd4ml.pdfx.cmyk.profile' && $c->PD4ML_PDFX_RGB_PROFILE === 'pd4ml.pdfx.rgb.profile'
+        && $c->PD4ML_PDFX_GRAY_PROFILE === 'pd4ml.pdfx.gray.profile' && $c->PD4ML_PDFX_BLACK === 'pd4ml.pdfx.black'
+        && $c->PD4ML_PAGE_BLEED === 'pd4ml.page.bleed' && $c->PD4ML_PAGE_MARKS === 'pd4ml.page.marks');
+    check(Runtime::pdfSpec('pdf/x-4')->equals($spec->PDFX_4) && Runtime::pdfSpec('PDF/X-1a:2003')->equals($spec->PDFX_1A));
+    check(Runtime::pdfSpec('PDFX3') === 'pdfx3', 'a format name');
+
+    // (without a UA license the pages carry the evaluation banner; the file is PDF/X all the same)
+    $pd = licensed();
+    $pd->setPageSize(Java::PageSize()->A4);
+    $pd->setParam($c->PD4ML_PDFX_OUTPUT_CONDITION, 'FOGRA39');
+    $pd->setParam($c->PD4ML_PAGE_BLEED, '3mm');
+    $pd->setParam($c->PD4ML_PAGE_MARKS, 'crop cross');
+    $pd->readHtmlString(HTML);
+    $versions = [[$spec->PDFX_4, 'PDF/X-4'], ['pdf/x-4', 'PDF/X-4'], ['PDFX', 'PDF/X-4'], [$c->PDFX, 'PDF/X-4'],
+        [$spec->PDFX_3, 'PDF/X-3:2003'], ['pdfx3', 'PDF/X-3:2003'], [$spec->PDFX_1A, 'PDF/X-1a:2003'],
+        ['PDFX1A', 'PDF/X-1a:2003']];
+    foreach ($versions as [$as, $version]) {
+        $pdf = $pd->writePDF(null, $as);
+        check(str_starts_with($pdf, '%PDF-') && str_contains($pdf, 'GTS_PDFX') && str_contains($pdf, $version),
+            (is_string($as) ? $as : (string) $as) . ": not $version");
+    }
+    // the bleed and the marks: the trimmed page is A4, the page of the PDF is larger (if PDFBox 3 is there)
+    try {
+        $doc = Java::cls('org.apache.pdfbox.Loader')->loadPDF(new Bytes($pd->writePDF(null, 'pdf/x-4')));
+    } catch (JavaException) {
+        return;
+    }
+    try {
+        $page = $doc->getPage(0);
+        $trim = $page->getTrimBox()->getWidth();
+        $bleed = $page->getBleedBox()->getWidth();
+        $media = $page->getMediaBox()->getWidth();
+        check(abs($trim - 595.0) < 1.5, "TrimBox $trim");
+        check(abs($bleed - $trim - 2 * 3 * 72 / 25.4) < 0.5, "BleedBox $bleed");
+        check($media > $bleed, "MediaBox $media");
+    } finally {
+        $doc->close();
     }
 });
 

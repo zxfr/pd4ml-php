@@ -12,7 +12,7 @@ namespace Pd4ml;
  */
 final class Runtime
 {
-    private const FORMATS = ['PDF', 'PDFA', 'PDFUA'];
+    private const FORMATS = ['PDF', 'PDFA', 'PDFUA', 'PDFX', 'PDFX3', 'PDFX1A'];
     private static ?bool $hasEngines = null;
 
     /** The PD4ML (Java) version. */
@@ -65,19 +65,31 @@ final class Runtime
     }
 
     /**
-     * A `PdfSpec` for one of its keywords (`'pdf/a-3b'`, case-insensitive); a `PdfSpec`, null and
-     * the format names `'PDF'`/`'PDFA'`/`'PDFUA'` as they are.
+     * A `PdfSpec` for one of its keywords (`'pdf/a-3b'`, `'pdf/x-4'`, case-insensitive); a `PdfSpec`,
+     * null and the format names `'PDF'`/`'PDFA'`/`'PDFUA'` and `'PDFX'`/`'PDFX3'`/`'PDFX1A'`
+     * (PDF/X-4, PDF/X-3:2003, PDF/X-1a:2003) as they are.
      *
      * @throws \InvalidArgumentException an unknown keyword (`PdfSpec::getInstance()` alone falls
-     *         back to PDF 1.7 for it)
+     *         back to PDF 1.7 for it); PDF/X with a PD4ML build that does not write it
      */
     public static function pdfSpec(string|JavaObject|null $spec): string|JavaObject|null
     {
-        if (!is_string($spec) || in_array(strtoupper($spec), self::FORMATS, true)) {
+        if (!is_string($spec)) {
+            return $spec;
+        }
+        $pdfx = (bool) preg_match('~^pdf/?x~i', $spec);
+        if (!$pdfx && in_array(strtoupper($spec), self::FORMATS, true)) {
             return $spec;
         }
         $PdfSpec = Java::PdfSpec();
         preg_match_all("/'([^']+)'/", (string) $PdfSpec->listKeywords(), $m);
+        if ($pdfx && !preg_grep('~^pdf/x~i', $m[1])) {
+            throw new \InvalidArgumentException("PDF/X output ('$spec') needs PD4ML 4.3.0 or newer (this is "
+                . self::version() . "): run 'vendor/bin/pd4ml install' to update");
+        }
+        if (in_array(strtoupper($spec), self::FORMATS, true)) {
+            return strtolower($spec);          // 'pdfx', 'pdfx3', 'pdfx1a': Constants::PDFX...
+        }
         if (!in_array(strtolower($spec), array_map('strtolower', $m[1]), true)) {
             throw new \InvalidArgumentException("unknown PDF spec '$spec'; one of: " . implode(', ', $m[1]));
         }

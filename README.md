@@ -1,6 +1,6 @@
 # pd4ml-php
 
-PD4ML for PHP: HTML and CSS to PDF, PDF/A, PDF/UA, DOCX, RTF, Markdown and images, with the full public
+PD4ML for PHP: HTML and CSS to PDF, PDF/A, PDF/UA, PDF/X, DOCX, RTF, Markdown and images, with the full public
 PD4ML API (Java package `com.pd4ml`) available to PHP applications.
 
 PD4ML runs in a small Java bridge process that PHP talks to; every public Java class, method,
@@ -57,8 +57,38 @@ release, pin it: `vendor/bin/pd4ml install --version=4.1.2` (the 4.2 API is then
 Alternatively point the module at a build with `PD4ML_CLASSPATH`, `PD4ML_CLASSPATH_FILE` or
 `Bridge::configure(['classpath' => ...])`.
 
-## Web servers
+## JavaScript, the Chrome layout engine, PDF/X
 
+New in 1.3.0, with the PD4ML builds that have them (guide:
+[5.22](docs/guide.md#522-javascript-in-documents), [5.23](docs/guide.md#523-the-chrome-layout-engine),
+[5.24](docs/guide.md#524-pdfx-for-commercial-printing)):
+
+```php
+$pd = new PD4ML();
+if ($pd->isEngineAvailable('chrome')) {
+    $pd->useHtmlRenderer('chrome');                      // a browser's layout (PD4ML 4.2.1)
+}
+$pd->enableJavaScript();                                 // run the document's scripts (PD4ML 4.2.1)
+$pd->readHTML('report.html');
+print_r($pd->getJavaScriptMessages());                   // console.log() output and script errors
+$pd->writePDF('report.pdf', Java::PdfSpec()->PDFX_4);    // PDF/X-4 for the printer (PD4ML 4.3.0)
+```
+
+- **JavaScript** ([manual](https://pd4ml.com/docs/integrations/pd4ml-javascript.html)) is off by
+  default and runs on Mozilla Rhino: `rhino-1.7.15.jar` (`org.mozilla:rhino`, 1.7.14 or later) from
+  [Maven Central](https://repo1.maven.org/maven2/org/mozilla/rhino/1.7.15/). DMS and UA editions.
+- **The Chrome layout engine** ([manual](https://pd4ml.com/docs/integrations/pd4ml-chrome-layout-engine.html))
+  needs Chrome, Chromium or Edge on the machine and the driver jar `pd4ml-chrome-<version>.jar`
+  from the PD4ML download (`pd4ml-bin-<version>.zip`).
+- **PDF/X-4, PDF/X-3, PDF/X-1a** ([manual](https://pd4ml.com/docs/features/pdfx-output-for-commercial-printing.html)):
+  `PdfSpec` `PDFX_4`/`PDFX_3`/`PDFX_1A`, keywords (`'pdf/x-4'`) or format names (`'PDFX'`); UA edition.
+
+`pd4ml install` downloads neither jar. Put them on the classpath after the PD4ML build —
+`Bridge::configure(['classpath' => [...Installer::installedClasspath(), '/opt/pd4ml/rhino-1.7.15.jar']])`,
+or all jars in one directory and `PD4ML_CLASSPATH=/opt/pd4ml/*`. With an older PD4ML build the
+new methods throw an error naming the version needed.
+
+## Web servers
 Under PHP-FPM or mod_php run one bridge server instead of a Java start per request:
 
 ```
@@ -70,7 +100,7 @@ and set `PD4ML_BRIDGE=tcp://127.0.0.1:8723` for the web server.
 ## Command line
 
 ```
-vendor/bin/pd4ml convert page.html page.pdf [--spec=pdf/a-2b] [--engine=v40]   # also .docx, .rtf, .png
+vendor/bin/pd4ml convert page.html page.pdf [--spec=pdf/a-2b] [--engine=v40] [--javascript]   # also .docx, .rtf, .png; --engine=chrome, --spec=pdf/x-4
 vendor/bin/pd4ml version
 ```
 
@@ -78,7 +108,7 @@ vendor/bin/pd4ml version
 
 | | |
 |---|---|
-| `php tests/run.php` | the tests (`PD4ML_NETWORK_TESTS=1`: also the download; `PD4ML_TEST_LICENSE`: a license file for the DOM API tests) |
+| `php tests/run.php` | the tests (`PD4ML_NETWORK_TESTS=1`: also the download; `PD4ML_TEST_LICENSE`: a license file for the DOM API, JavaScript and PDF/X tests) |
 | `php tests/docs.php` | runs the guide's code snippets |
 | `php tools/build-bridge.php` | rebuilds `lib/pd4ml-bridge.jar` from `java/src` (needs a JDK) |
 | `php tools/gen-stubs.php [classpath-file]` | regenerates `src/PD4MLApi.php` and `docs/api.md` from the PD4ML classes |

@@ -13,7 +13,8 @@ namespace Pd4ml;
  * resource), `readEML`/`readMHT` (e-mail messages, saved web pages), `writePDF`, `writeDOCX`,
  * `writeRTF` (a path, a stream resource, or the document returned as a string), `renderAsImages`,
  * `monitorProgressWith` (a PHP callable), and the DOM API: `getDocument()` and `layout()` return
- * {@see Dom\Document} and {@see Dom\Layout} objects, Java lists as PHP arrays.
+ * {@see Dom\Document} and {@see Dom\Layout} objects, Java lists as PHP arrays. The layout engine is
+ * chosen by name (`'v42'`, `'v40'`, `'chrome'`); `enableJavaScript()` runs the scripts of a document.
  *
  *     $pd = new PD4ML();
  *     $pd->setPageSize(Java::PageSize()->A4);
@@ -31,14 +32,14 @@ class PD4ML
 
     /** The Java object (`com.pd4ml.PD4ML`). */
     public readonly JavaObject $java;
-    /** The layout engine chosen (`v42`, `v40`), or null for the build's own. */
+    /** The layout engine chosen (`v42`, `v40`, `chrome`), or null for the build's own. */
     public ?string $engine = null;
 
     /**
      * @param string|null $license a license serial number or license file URL (null: `pd4ml.lic`
      *        on the classpath or in the working directory, else evaluation mode)
      * @param int|null $htmlWidth the width in pixels the HTML is laid out in
-     * @param string|JavaObject|false|null $engine `'v42'`, `'v40'` or a `LayoutEngine`; null:
+     * @param string|JavaObject|false|null $engine `'v42'`, `'v40'`, `'chrome'` or a `LayoutEngine`; null:
      *        the default (v42 where the build has layout engines, else the build's own); false:
      *        leave the Java default
      */
@@ -84,8 +85,16 @@ class PD4ML
     // ------------------------------------------------------------------------- layout engine
 
     /**
-     * Chooses the layout engine: `'v42'`, `'v40'` or a `LayoutEngine`, optionally with the HTML
-     * width and engine parameters.
+     * Chooses the layout engine: `'v42'`, `'v40'`, `'chrome'` or a `LayoutEngine`, optionally with
+     * the HTML width and engine parameters.
+     *
+     * `'chrome'` (PD4ML 4.2.1 or newer) takes the layout from a headless Chrome, Chromium or Edge
+     * installed on the machine; it needs the browser driver jar (`pd4ml-chrome-<version>.jar`) on
+     * the classpath. See {@see isEngineAvailable()}.
+     *
+     * @throws JavaException `java.lang.IllegalStateException`: `chrome` without the driver jar or
+     *         without a browser
+     * @throws \RuntimeException `chrome` with a PD4ML build before 4.2.1
      */
     public function useHtmlRenderer(string|JavaObject $engine = self::DEFAULT_ENGINE, ?int $htmlWidth = null,
                                     ?array $params = null): void
@@ -94,7 +103,10 @@ class PD4ML
             throw new \RuntimeException('PD4ML ' . Runtime::version()
                 . ' has no layout engines to choose from (Constants.LayoutEngine is new in 4.2)');
         }
-        $e = is_string($engine) ? Java::LayoutEngine()->valueOf($engine) : $engine;
+        $e = is_string($engine) ? self::layoutEngine($engine) : $engine;
+        if ($e === null) {
+            throw new \RuntimeException(self::needs('the chrome layout engine', '4.2.1'));
+        }
         if ($params !== null) {
             $this->java->useHtmlRenderer($e, $htmlWidth ?? -1, array_map('strval', $params));
         } elseif ($htmlWidth !== null) {
@@ -103,6 +115,119 @@ class PD4ML
             $this->java->useHtmlRenderer($e);
         }
         $this->engine = $e->enumName();
+    }
+
+    /**
+     * Tells whether a layout engine can be used: `'v40'` and `'v42'` always; `'chrome'` when the
+     * browser driver jar (`pd4ml-chrome-<version>.jar`) is on the classpath and it finds a Chrome,
+     * Chromium or Edge on the machine (PD4ML 4.2.1 or newer; false with an older build).
+     *
+     *     $pd->useHtmlRenderer($pd->isEngineAvailable('chrome') ? 'chrome' : 'v42');
+     *
+     * @param string|JavaObject $engine an engine name or a `LayoutEngine`
+     */
+    public function isEngineAvailable(string|JavaObject $engine): bool
+    {
+        if (!Runtime::hasLayoutEngines()) {
+            return false;
+        }
+        $e = is_string($engine) ? self::layoutEngine($engine) : $engine;
+        if ($e === null) {
+            return false;                   // chrome, and the build does not know it
+        }
+        try {
+            return (bool) $this->java->isEngineAvailable($e);
+        } catch (JavaException $ex) {
+            if (!str_contains($ex->getMessage(), 'NoSuchMethodException')) {
+                throw $ex;
+            }
+            return true;                    // before 4.2.1: the engines the build has are available
+        }
+    }
+
+    /**
+     * Ends the browsers the `chrome` layout engine keeps running between documents (they are
+     * reused by the next documents, and end with the bridge's Java process or after a time
+     * without work), for an application that wants them gone at a time of its choice. Does
+     * nothing with a PD4ML build before 4.2.1, which starts no browsers.
+     */
+    public static function shutdownBrowserEngine(): void
+    {
+        try {
+            Java::PD4ML()->shutdownBrowserEngine();
+        } catch (JavaException $e) {
+            if (!str_contains($e->getMessage(), 'NoSuchMethodException')) {
+                throw $e;
+            }
+        }
+    }
+
+    /** The `LayoutEngine` of a name; null for `chrome` with a build that does not have it yet. */
+    private static function layoutEngine(string $name): ?JavaObject
+    {
+        try {
+            return Java::LayoutEngine()->valueOf($name);
+        } catch (JavaException $e) {
+            if ($name === 'chrome' && $e->isInstanceOf('java.lang.IllegalArgumentException')) {
+                return null;
+            }
+            throw $e;
+        }
+    }
+
+    /** "X needs PD4ML V or newer (this is ...)": the message for a member an older build lacks. */
+    private static function needs(string $what, string $version): string
+    {
+        return "$what needs PD4ML $version or newer (this is " . Runtime::version()
+            . "): run 'vendor/bin/pd4ml install' to update";
+    }
+
+    // ---------------------------------------------------------------------------- JavaScript
+
+    /**
+     * Switches the JavaScript of documents on or off (PD4ML 4.2.1 or newer). It is off by
+     * default: scripts run only when asked for, here or with the parameter
+     * `Constants::PD4ML_JAVASCRIPT` (`pd4ml.javascript=true`). Call it before `readHTML()`: the
+     * scripts run once, after the document is read and before it is laid out.
+     *
+     * With the v42 engine the scripts run inside PD4ML on Mozilla Rhino, whose jar
+     * (`org.mozilla:rhino` 1.7.14 or later) has to be on the classpath - without it no script runs
+     * and {@see getJavaScriptMessages()} says so; with the chrome engine the browser runs them;
+     * the v40 engine never runs scripts. A feature of the DMS and UA editions (without a license
+     * scripts run as well; with an STD or PRO license they do not).
+     *
+     * @throws \RuntimeException with a PD4ML build before 4.2.1
+     */
+    public function enableJavaScript(bool $enable = true): void
+    {
+        try {
+            $this->java->enableJavaScript($enable);
+        } catch (JavaException $e) {
+            if (!str_contains($e->getMessage(), 'NoSuchMethodException')) {
+                throw $e;
+            }
+            throw new \RuntimeException(self::needs('enableJavaScript', '4.2.1'), 0, $e);
+        }
+    }
+
+    /**
+     * What the scripts of the document read last printed with `console.log()`, and their errors
+     * (`log: ...`, `warn: ...`, `error: ...`), in order; empty when no script ran. Also the reason
+     * scripts did not run: no Rhino on the classpath, one that is too old, the license.
+     *
+     * @return string[]
+     * @throws \RuntimeException with a PD4ML build before 4.2.1
+     */
+    public function getJavaScriptMessages(): array
+    {
+        try {
+            return array_map('strval', Dom\Node::javaList($this->java->getJavaScriptMessages()));
+        } catch (JavaException $e) {
+            if (!str_contains($e->getMessage(), 'NoSuchMethodException')) {
+                throw $e;
+            }
+            throw new \RuntimeException(self::needs('getJavaScriptMessages', '4.2.1'), 0, $e);
+        }
     }
 
     // --------------------------------------------------------------------------------- input
@@ -249,8 +374,10 @@ class PD4ML
      * Writes the PDF.
      *
      * @param string|resource|null $target a file path, an open stream; null: the PDF is returned
-     * @param string|JavaObject|null $spec a `PdfSpec` (`Java::PdfSpec()->PDFA_2B`), one of its
-     *        keywords (`'pdf/a-2b'`, see `PdfSpec::listKeywords()`), or `'PDF'`/`'PDFA'`/`'PDFUA'`
+     * @param string|JavaObject|null $spec a `PdfSpec` (`Java::PdfSpec()->PDFA_2B`, `->PDFX_4`), one
+     *        of its keywords (`'pdf/a-2b'`, `'pdf/x-4'`, see `PdfSpec::listKeywords()`), or a format
+     *        name: `'PDF'`, `'PDFA'`, `'PDFUA'`, `'PDFX'` (PDF/X-4), `'PDFX3'`, `'PDFX1A'`
+     * @throws \InvalidArgumentException an unknown keyword; PDF/X with a PD4ML build without it
      * @return string|null the PDF when no target is given
      */
     public function writePDF(mixed $target = null, string|JavaObject|null $spec = null): ?string
@@ -299,8 +426,7 @@ class PD4ML
             if (!str_contains($e->getMessage(), 'NoSuchMethodException')) {
                 throw $e;
             }
-            throw new \RuntimeException('writeMarkdown needs PD4ML 4.2.0 or newer (this is '
-                . $this->java->getVersion() . "): run 'vendor/bin/pd4ml install' to update", 0, $e);
+            throw new \RuntimeException(self::needs('writeMarkdown', '4.2.0'), 0, $e);
         }
         return Runtime::deliver($out[0] ?? '', $target);
     }

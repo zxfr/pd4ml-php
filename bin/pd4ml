@@ -11,7 +11,10 @@
  *   php bin/pd4ml list                     the PD4ML versions available for download
  *   php bin/pd4ml version                  the PD4ML version in use
  *   php bin/pd4ml serve [--port=8723]      run a bridge server (for web servers: PD4ML_BRIDGE=tcp://127.0.0.1:8723)
- *   php bin/pd4ml convert <in> <out> [--spec=pdf/a-2b] [--engine=v40]   convert to .pdf/.docx/.rtf/.png
+ *   php bin/pd4ml convert <in> <out> [--spec=pdf/a-2b] [--engine=v40] [--javascript]
+ *                                          convert to .pdf/.docx/.rtf/.png; --spec: a PdfSpec keyword
+ *                                          (pdf/a-2b, pdf/x-4...); --engine: v42 (default), v40 or chrome;
+ *                                          --javascript: run the scripts of the document
  */
 
 declare(strict_types=1);
@@ -80,6 +83,9 @@ try {
             }
             [$in, $out] = $positional;
             $pd = new PD4ML(null, null, $options['engine'] ?? null);
+            if (isset($options['javascript'])) {
+                $pd->enableJavaScript();
+            }
             $pd->readHTML($in);
             $ext = strtolower(pathinfo($out, PATHINFO_EXTENSION));
             if ($ext === 'docx') {

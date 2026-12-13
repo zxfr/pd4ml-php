@@ -1,7 +1,7 @@
 # PD4ML for PHP — User Guide
 
 `pd4ml-php` brings [PD4ML](https://pd4ml.com) to PHP: it converts HTML and CSS into **PDF**,
-**PDF/A**, **PDF/UA**, **ZUGFeRD/Factur-X** invoices, **DOCX**, **RTF**, **Markdown** and **page images**, and
+**PDF/A**, **PDF/UA**, **PDF/X**, **ZUGFeRD/Factur-X** invoices, **DOCX**, **RTF**, **Markdown** and **page images**, and
 gives PHP applications the complete public PD4ML API.
 
 PD4ML is a Java library. `pd4ml-php` runs it in a small Java *bridge* process that PHP talks to
@@ -135,6 +135,26 @@ Typical reasons to use them:
 - **A PD4ML development build** (the v42 layout engine, see [4.3](#43-layout-engines)):
   a classpath file listing the build's classes and its Maven dependencies, in
   `PD4ML_CLASSPATH_FILE`.
+- **Additional jars** — Mozilla Rhino for [JavaScript](#522-javascript-in-documents), the browser
+  driver for the [Chrome layout engine](#523-the-chrome-layout-engine), your own
+  `ResourceProvider` or `CustomTag` classes: the classpath is the only place they are taken from,
+  and `pd4ml install` does not download them. Name them after the PD4ML build, in any of the
+  three ways above:
+
+  <!-- no-test -->
+  ```php
+  use Pd4ml\Bridge;
+  use Pd4ml\Installer;
+
+  Bridge::configure(['classpath' => [
+      ...Installer::installedClasspath(),            // the build 'pd4ml install' downloaded
+      '/opt/pd4ml/rhino-1.7.15.jar',
+      '/opt/pd4ml/pd4ml-chrome-4.2.1.jar',
+  ]]);
+  ```
+
+  or keep all the jars in one directory and set `PD4ML_CLASSPATH=/opt/pd4ml/*`. Under a bridge
+  server ([4.2](#42-the-bridge)) the classpath is that of the `pd4ml serve` process.
 
 ## 3. Quick start
 
@@ -212,6 +232,10 @@ if (Runtime::hasLayoutEngines()) {
     echo $pd->engine, ' ', $legacy->engine, PHP_EOL;
 }
 ```
+
+A third engine, **chrome** (PD4ML 4.2.1 or newer), takes the layout from a browser installed on
+the machine: see [5.23](#523-the-chrome-layout-engine). `$pd->isEngineAvailable('chrome')` tells
+whether it can be used.
 
 Builds before 4.2 — including the current public release, 4.1.x — have one engine only. With
 such a build the module uses it and raises a notice (`E_USER_NOTICE`) once;
@@ -438,6 +462,7 @@ lists them); unknown keywords throw `InvalidArgumentException`. PDF/A embeds all
 needs well-structured HTML (real headings, `alt` texts, `lang`, table headers) — combine with
 `$pd->setErrorPolicy(Java::ErrorPolicy()->PEDANTIC)` to be told when the source does not satisfy
 the standard. Details: [PDF/A, PDF/UA and e-invoicing](https://pd4ml.com/docs/#11.2-pdfa-pdfua-and-e-invoicing-formats).
+For print exchange there is PDF/X: see [5.24](#524-pdfx-for-commercial-printing).
 
 ### 5.9 ZUGFeRD / Factur-X e-invoices
 
@@ -830,6 +855,115 @@ printed on a page. The page header/footer, footnotes and endnotes are not part o
 The complete guide, with more examples:
 [modifying the HTML document before conversion](https://pd4ml.com/docs/features/modifying-the-html-document-before-conversion.html).
 
+### 5.22 JavaScript in documents
+
+From PD4ML 4.2.1 the v42 engine can run the scripts of a document before it lays the document
+out: scripts that fill a table from data, compute totals or format numbers, in documents made
+for conversion. It is **off by default** — ask for it before `readHTML()`:
+
+```php
+use Pd4ml\PD4ML;
+
+$pd = new PD4ML();
+$pd->enableJavaScript();                   // or setParam(Java::Constants()->PD4ML_JAVASCRIPT, 'true')
+$pd->readHtmlString('<p id="total"></p><script>
+    document.getElementById("total").textContent = "Total: " + (19 + 23);
+    console.log("done");
+</script>');                               // the scripts run here
+$pd->writePDF('total.pdf');                // "Total: 42"
+
+foreach ($pd->getJavaScriptMessages() as $message) {
+    echo $message, PHP_EOL;                // "log: done"; script errors; why scripts did not run
+}
+```
+
+The scripts run inside the Java process on [Mozilla Rhino](https://github.com/mozilla/rhino),
+which is not part of PD4ML and not downloaded by `pd4ml install`: get `rhino-1.7.15.jar`
+(`org.mozilla:rhino`, version 1.7.14 or later) from
+[Maven Central](https://repo1.maven.org/maven2/org/mozilla/rhino/1.7.15/) and add it to the
+classpath as [2.3](#23-other-ways-to-provide-pd4ml) shows — before any jar that has an older
+Rhino packed inside. Without it no script runs and `getJavaScriptMessages()` says so. There is
+no user and no window: no events other than `DOMContentLoaded` and `load`. The v40 engine never
+runs scripts; with the chrome engine the same switch lets the browser run them.
+
+JavaScript is a feature of the DMS and UA editions; with an STD or PRO license the scripts do
+not run, and a message says so. With a PD4ML build before 4.2.1 `enableJavaScript()` throws a
+`RuntimeException` naming the version needed. See
+[PD4ML JavaScript support](https://pd4ml.com/docs/integrations/pd4ml-javascript.html).
+
+### 5.23 The Chrome layout engine
+
+For pages written for browsers — frameworks, chart libraries drawing on a `<canvas>`, CSS only a
+browser implements — the `chrome` engine (PD4ML 4.2.1 or newer) lets a headless Chrome, Chromium
+or Edge load the page, run its scripts if asked to, and lay it out; PD4ML sets the text with its
+own fonts, paginates, adds headers and footers and writes the output as usual.
+
+```php
+use Pd4ml\Java;
+use Pd4ml\PD4ML;
+
+$pd = new PD4ML();
+if ($pd->isEngineAvailable('chrome')) {             // the driver jar is there and finds a browser
+    $pd->setParam(Java::Constants()->PD4ML_CHROME_TIMEOUT, '120');
+    $pd->useHtmlRenderer('chrome', 1200);           // HTML width in px
+    $pd->enableJavaScript();                        // the scripts of the page run only when asked for
+}                                                   // else: the v42 engine, as before
+$pd->setPageSize(Java::PageSize()->A4);
+$pd->readHtmlString('<h1>Dashboard</h1><div style="display:grid; grid-template-columns:1fr 1fr">'
+    . '<p>left</p><p>right</p></div>');
+$pd->writePDF('dashboard.pdf');
+
+PD4ML::shutdownBrowserEngine();                     // optional: end the browser kept for the next documents
+```
+
+It needs two things PD4ML does not bring along: a **Chrome, Chromium or Edge** installation on
+the machine that converts, and the **browser driver jar** `pd4ml-chrome-<version>.jar`, of the
+same version as the PD4ML jar. The driver is not in PD4ML's Maven repository and not downloaded
+by `pd4ml install`: it comes in the PD4ML download (`pd4ml-bin-<version>.zip`); add it to the
+classpath as [2.3](#23-other-ways-to-provide-pd4ml) shows. `new PD4ML(null, null, 'chrome')` and
+`vendor/bin/pd4ml convert --engine=chrome` select the engine as well.
+
+Without the driver jar or a browser, selecting the engine throws at once — a `JavaException`
+(`java.lang.IllegalStateException`: "LayoutEngine.chrome needs the browser driver add-on
+(pd4ml-chrome) on the class path") — so an application can fall back; with a PD4ML build before
+4.2.1 it is a `RuntimeException` naming the version, and `isEngineAvailable('chrome')` is false.
+Parameters (`Constants`, set before selecting the engine): `PD4ML_CHROME_EXECUTABLE`,
+`PD4ML_CHROME_OFFLINE`, `PD4ML_CHROME_TIMEOUT`, `PD4ML_CHROME_MAX_MEMORY`,
+`PD4ML_CHROME_DEVICE_SCALE`, `PD4ML_CHROME_CANVAS`; `pd4ml.chrome.sandbox` is a Java system
+property (`PD4ML_JVM_OPTIONS="-Dpd4ml.chrome.sandbox=false"` in containers that run as root).
+The browser is a process started by the bridge's Java process and ends with it. See
+[PD4ML Chrome layout engine](https://pd4ml.com/docs/integrations/pd4ml-chrome-layout-engine.html).
+
+### 5.24 PDF/X for commercial printing
+
+PDF/X-4, PDF/X-3:2003 and PDF/X-1a:2003 (PD4ML 4.3.0 or newer), with the output intent of the
+printing condition, bleed and printer marks:
+
+```php
+use Pd4ml\Java;
+use Pd4ml\PD4ML;
+
+$c = Java::Constants();
+$pd = new PD4ML();
+$pd->setPageSize(Java::PageSize()->A4);
+$pd->setParam($c->PD4ML_PAGE_BLEED, '3mm');            // or CSS: @page { bleed: 3mm; marks: crop cross }
+$pd->setParam($c->PD4ML_PAGE_MARKS, 'crop cross');
+// $pd->setParam($c->PD4ML_PDFX_OUTPUT_PROFILE, '/profiles/PSOcoated_v3.icc');   // the printer's ICC profile
+// $pd->setParam($c->PD4ML_PDFX_OUTPUT_CONDITION, 'FOGRA51');
+$pd->readHtmlString('<h1 style="color: device-cmyk(0 1 1 0)">Brochure</h1>');
+$pd->writePDF('brochure.pdf', Java::PdfSpec()->PDFX_4);   // or 'pdf/x-4', or the format name 'PDFX'
+$pd->writePDF('brochure-x1a.pdf', 'PDFX1A');              // PDF/X-1a:2003; 'PDFX3': PDF/X-3:2003
+```
+
+Without an output profile PD4ML embeds the one it comes with (ISO Coated v2 300%, the printing
+condition FOGRA39); ask the printer which one to use. More parameters: `PD4ML_PDFX_CMYK_PROFILE`,
+`PD4ML_PDFX_RGB_PROFILE`, `PD4ML_PDFX_GRAY_PROFILE`, `PD4ML_PDFX_BLACK`. PDF/X cannot be
+combined with PDF/A or PDF/UA, and allows no encryption or forms (`$spec->isPdfx()`,
+`allowsAnnotations()`... tell). PDF/X output is part of the UA edition: with another license
+the pages carry the evaluation banner at their edges. With a PD4ML build that does not write
+PDF/X yet, a PDF/X keyword or format name throws an `InvalidArgumentException` naming the version
+needed. See
+[PDF/X output for commercial printing](https://pd4ml.com/docs/features/pdfx-output-for-commercial-printing.html).
 ---
 
 ## 6. Tips and hints
@@ -871,6 +1005,9 @@ The complete guide, with more examples:
 | Output is watermarked | No license installed ([licensing](https://pd4ml.com/docs/#3.-licensing)). |
 | Squares instead of characters | The fonts lack those glyphs: provide fonts with `useTTF` ([fonts](https://pd4ml.com/docs/#9.-fonts-bookmarks-and-hyperlinks)). |
 | `NoClassDefFoundError: org/bouncycastle/...` with `setPermissions` | The Bouncy Castle jars are missing: install without `--no-bouncycastle`, or add them to the classpath. |
+| `IllegalStateException: LayoutEngine.chrome needs the browser driver add-on (pd4ml-chrome) on the class path` | Add `pd4ml-chrome-<version>.jar` to the classpath ([2.3](#23-other-ways-to-provide-pd4ml)); "found no Chrome, Chromium or Edge": install a browser or set `PD4ML_CHROME_EXECUTABLE`. |
+| Scripts do not run | JavaScript is off by default: `enableJavaScript()` before `readHTML()`; then `getJavaScriptMessages()` tells why — no Rhino jar on the classpath, an older Rhino found first, an STD or PRO license ([5.22](#522-javascript-in-documents)). |
+| `RuntimeException: ... needs PD4ML 4.2.1 or newer` | The PD4ML build predates the feature: `vendor/bin/pd4ml install`, or point the classpath at a newer build. |
 | Notice "has no v42 layout engine" | The PD4ML build predates 4.2: the conversion uses its own engine. Use a 4.2 build for v42. |
 | `JavaException: ... NoSuchMethodException` | No Java method of that name takes those argument types — check [api.md](api.md); pass floats as `10.0`, binary data as `Bytes`. |
 
@@ -901,12 +1038,15 @@ The complete guide, with more examples:
 | `readEML($source)`, `readMHT($source)` | an e-mail message / a saved web page (4.2; DMS and UA editions): path, URL string, `Bytes`, stream, Java URL/stream |
 | `addAllowedResourceLocation(string\|array $locations)` | trusted locations (4.2): a string, a comma-separated list or an array; local paths as `file:` URLs |
 | `getDocument(): Dom\Document`, `layout(): Dom\Layout` | the DOM API (4.2, v42 engine; DMS and UA editions) |
-| `writePDF($target = null, $spec = null)` | to a path / stream, or returned; spec: `PdfSpec` or keyword |
+| `writePDF($target = null, $spec = null)` | to a path / stream, or returned; spec: `PdfSpec`, keyword (`'pdf/a-3b'`, `'pdf/x-4'`) or format name (`'PDFA'`, `'PDFUA'`, `'PDFX'`, `'PDFX3'`, `'PDFX1A'`) |
 | `writeDOCX($target = null)`, `writeRTF($target = null, bool $rtfWmf = false)` | as `writePDF` |
 | `writeMarkdown($target = null, bool $pageMarkers = false)` | Markdown, as `writePDF` |
 | `renderAsImages($format)` / `renderPng()` | pages as encoded images (strings) |
 | `monitorProgressWith($listener)` | a PHP callable or a Java `ProgressListener` |
-| `useHtmlRenderer($engine, ?int $htmlWidth, ?array $params)` | the layout engine by name |
+| `useHtmlRenderer($engine, ?int $htmlWidth, ?array $params)` | the layout engine by name: `'v42'`, `'v40'`, `'chrome'` |
+| `isEngineAvailable($engine): bool` | whether an engine can be used (`'chrome'`: driver jar and browser found; 4.2.1) |
+| `PD4ML::shutdownBrowserEngine()` | static: ends the browsers the chrome engine keeps running (4.2.1) |
+| `enableJavaScript(bool $enable = true)`, `getJavaScriptMessages(): string[]` | the scripts of the document (4.2.1; DMS and UA editions); messages as a PHP array |
 
 All other methods are those of the Java class `com.pd4ml.PD4ML` ([api.md](api.md#pd4ml),
 [Java API](https://pd4ml.com/docs/#6.-the-java-api)); static ones are called on the class
@@ -926,5 +1066,7 @@ Examples: [resource loaders](https://github.com/zxfr/pd4ml-examples/blob/master/
 - [PD4ML for PHP compared with mPDF, Dompdf and TCPDF](https://pd4ml.com/docs/integrations/pd4ml-php/php-html-to-pdf-library-comparison.html)
 - [Command-line tool reference](https://pd4ml.com/docs/pd4cmd-command-line-reference.html)
 - [ZUGFeRD and Factur-X invoices](https://pd4ml.com/docs/features/zugferd-and-factur-x-pdf-invoices.html)
+- [JavaScript support](https://pd4ml.com/docs/integrations/pd4ml-javascript.html), the [Chrome layout engine](https://pd4ml.com/docs/integrations/pd4ml-chrome-layout-engine.html)
+- [PDF/X output for commercial printing](https://pd4ml.com/docs/features/pdfx-output-for-commercial-printing.html)
 - [PDF post-processing toolkit](https://pd4ml.com/docs/#15.-the-pdf-post-processing-toolkit)
 - [Java examples on GitHub](https://github.com/zxfr/pd4ml-examples)

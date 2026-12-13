@@ -120,6 +120,10 @@ static ->predictPageHeight(JavaObject $arg0, JavaObject $arg1, int $arg2): int
 ->monitorProgressWith(JavaObject $arg0): void
 ->addMetadata(string $arg0, string $arg1, bool $arg2): void
 ->addMetadata(string $arg0, string $arg1, string $arg2, string $arg3): void
+->enableJavaScript(bool $arg0): void
+->getJavaScriptMessages(): JavaObject
+->isEngineAvailable(JavaObject $arg0): bool
+static ->shutdownBrowserEngine(): void
 ->applyKerning(bool $arg0): void
 ->enableLigatures(bool $arg0): void
 ->getCache(): mixed
@@ -187,9 +191,28 @@ static ->predictPageHeight(JavaObject $arg0, JavaObject $arg1, int $arg2): int
 | `->PD4ML_DISABLE_WOFF` | `string` | static |
 | `->PD4ML_DISABLE_WOFF2` | `string` | static |
 | `->PD4ML_PDF_BROTLI` | `string` | static |
+| `->PD4ML_PDFX_OUTPUT_PROFILE` | `string` | static |
+| `->PD4ML_PDFX_OUTPUT_CONDITION` | `string` | static |
+| `->PD4ML_PDFX_CMYK_PROFILE` | `string` | static |
+| `->PD4ML_PDFX_RGB_PROFILE` | `string` | static |
+| `->PD4ML_PDFX_GRAY_PROFILE` | `string` | static |
+| `->PD4ML_PDFX_BLACK` | `string` | static |
+| `->PD4ML_PAGE_BLEED` | `string` | static |
+| `->PD4ML_PAGE_MARKS` | `string` | static |
+| `->PD4ML_JAVASCRIPT` | `string` | static |
+| `->PD4ML_CHROME_EXECUTABLE` | `string` | static |
+| `->PD4ML_CHROME_OFFLINE` | `string` | static |
+| `->PD4ML_CHROME_MAX_MEMORY` | `string` | static |
+| `->PD4ML_CHROME_TIMEOUT` | `string` | static |
+| `->PD4ML_CHROME_DEVICE_SCALE` | `string` | static |
+| `->PD4ML_CHROME_CANVAS` | `string` | static |
+| `->PD4ML_CHROME_SANDBOX` | `string` | static |
 | `->PDF` | `string` | static |
 | `->PDFA` | `string` | static |
 | `->PDFUA` | `string` | static |
+| `->PDFX` | `string` | static |
+| `->PDFX3` | `string` | static |
+| `->PDFX1A` | `string` | static |
 | `->DOCX` | `string` | static |
 | `->MARKDOWN` | `string` | static |
 | `->PD4ML_DOCX_EMBED_FONTS` | `string` | static |
@@ -224,6 +247,7 @@ static ->predictPageHeight(JavaObject $arg0, JavaObject $arg1, int $arg2): int
 |---|---|---|
 | `->v40` | `JavaObject` | static |
 | `->v42` | `JavaObject` | static |
+| `->chrome` | `JavaObject` | static |
 
 ```php
 static ->values(): JavaObject[]
@@ -385,6 +409,9 @@ static ->valueOf(string $arg0): JavaObject
 | `->PDFA_4E` | `JavaObject` | static |
 | `->PDFUA_1` | `JavaObject` | static |
 | `->PDFUA_2` | `JavaObject` | static |
+| `->PDFX_4` | `JavaObject` | static |
+| `->PDFX_3` | `JavaObject` | static |
+| `->PDFX_1A` | `JavaObject` | static |
 | `->ZUGFeRD` | `JavaObject` | static |
 | `->ZUGFeRD_a` | `JavaObject` | static |
 | `->FacturX` | `JavaObject` | static |
@@ -422,6 +449,13 @@ static ->valueOf(string $arg0): JavaObject
 ->isPdfua(): bool
 ->isPdfua1(): bool
 ->isPdfua2(): bool
+->isPdfx(): bool
+->isPdfx1a(): bool
+->isPdfxFlat(): bool
+->isPdfx3(): bool
+->isFlat(): bool
+->isPdfx4(): bool
+->allowsAnnotations(): bool
 ->allowsTransparency(): bool
 ->allowsAttachments(): bool
 ->allowsDocLevelAttachments(): bool

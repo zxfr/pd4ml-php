@@ -10,6 +10,7 @@ namespace Pd4ml;
  *     Java::PageSize()->A4
  *     Java::PageMargins()->new(10, 10, 10, 10, Java::Units()->MM)
  *     Java::PdfSpec()->PDFA_3B
+ *     Java::LayoutEngine()->chrome
  *     Java::Constants()->AllowPrint
  *     Java::cls('java.util.Locale')->getDefault()
  */
@@ -37,7 +38,7 @@ final class Java
         return self::cls('com.pd4ml.Constants');
     }
 
-    /** `Constants.LayoutEngine`: `v40`, `v42` (PD4ML 4.2 and later). */
+    /** `Constants.LayoutEngine`: `v40`, `v42` (PD4ML 4.2 and later), `chrome` (4.2.1 and later). */
     public static function LayoutEngine(): JavaClass
     {
         return self::cls('com.pd4ml.Constants$LayoutEngine');

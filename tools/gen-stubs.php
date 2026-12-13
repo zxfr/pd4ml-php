@@ -122,7 +122,8 @@ foreach ($classes as $php => $java) {
 
 // ---------------------------------------------------------------------- src/PD4MLApi.php
 $wrapped = ['useHtmlRenderer', 'readHTML', 'readEML', 'readMHT', 'writePDF', 'writeDOCX', 'writeRTF', 'writeMarkdown', 'renderAsImages',
-    'monitorProgressWith', 'addAllowedResourceLocation', 'getDocument', 'layout'];
+    'monitorProgressWith', 'addAllowedResourceLocation', 'getDocument', 'layout',
+    'enableJavaScript', 'getJavaScriptMessages', 'isEngineAvailable', 'shutdownBrowserEngine'];
 $lines = [];
 foreach ($api['PD4ML'][2] as [$static, $name, $params, $ret]) {
     if (in_array($name, $wrapped, true)) {
