@@ -939,7 +939,7 @@ The browser is a process started by the bridge's Java process and ends with it. 
 
 ### 5.24 PDF/X for commercial printing
 
-PDF/X-4, PDF/X-3:2003 and PDF/X-1a:2003 (PD4ML 4.3.0 or newer), with the output intent of the
+PDF/X-4, PDF/X-3:2003 and PDF/X-1a:2003 (PD4ML 4.2.1 or newer), with the output intent of the
 printing condition, bleed and printer marks:
 
 ```php

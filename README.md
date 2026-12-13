@@ -71,7 +71,7 @@ if ($pd->isEngineAvailable('chrome')) {
 $pd->enableJavaScript();                                 // run the document's scripts (PD4ML 4.2.1)
 $pd->readHTML('report.html');
 print_r($pd->getJavaScriptMessages());                   // console.log() output and script errors
-$pd->writePDF('report.pdf', Java::PdfSpec()->PDFX_4);    // PDF/X-4 for the printer (PD4ML 4.3.0)
+$pd->writePDF('report.pdf', Java::PdfSpec()->PDFX_4);    // PDF/X-4 for the printer (PD4ML 4.2.1)
 ```
 
 - **JavaScript** ([manual](https://pd4ml.com/docs/integrations/pd4ml-javascript.html)) is off by

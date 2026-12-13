@@ -84,7 +84,7 @@ final class Runtime
         $PdfSpec = Java::PdfSpec();
         preg_match_all("/'([^']+)'/", (string) $PdfSpec->listKeywords(), $m);
         if ($pdfx && !preg_grep('~^pdf/x~i', $m[1])) {
-            throw new \InvalidArgumentException("PDF/X output ('$spec') needs PD4ML 4.3.0 or newer (this is "
+            throw new \InvalidArgumentException("PDF/X output ('$spec') needs PD4ML 4.2.1 or newer (this is "
                 . self::version() . "): run 'vendor/bin/pd4ml install' to update");
         }
         if (in_array(strtoupper($spec), self::FORMATS, true)) {

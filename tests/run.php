@@ -487,7 +487,7 @@ test('DOM: before readHTML and with the v40 engine', function () {
     }
 });
 
-// ------------------------------------------- JavaScript, the chrome layout engine, PDF/X (4.2.1, 4.3)
+// ------------------------------------------- JavaScript, the chrome layout engine, PDF/X (4.2.1)
 
 /** Whether the build has the 4.2.1 API (JavaScript, the chrome layout engine). */
 function has421(): bool
@@ -624,7 +624,7 @@ test('PDF/X by PdfSpec, keyword and format name; bleed and marks', function () {
                 Runtime::pdfSpec($spec);
                 check(false, "$spec accepted");
             } catch (InvalidArgumentException $e) {
-                check(str_contains($e->getMessage(), 'needs PD4ML 4.3.0 or newer (this is ' . Runtime::version()),
+                check(str_contains($e->getMessage(), 'needs PD4ML 4.2.1 or newer (this is ' . Runtime::version()),
                     $e->getMessage());
             }
         }
